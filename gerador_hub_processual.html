@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hub Processual – Gerador de Documentos</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', sans-serif; background: #0a0a0a; color: #f0f0f0; min-height: 100vh; padding: 24px; }
+  
+  .header { text-align: center; margin-bottom: 28px; }
+  .logo { font-size: 24px; font-weight: 800; color: #c9a84c; letter-spacing: 2px; }
+  .sub { font-size: 12px; color: #666; margin-top: 5px; }
+
+  .card { background: #161616; border: 1px solid #2a2a2a; border-radius: 12px; padding: 22px; margin-bottom: 18px; }
+  .card h3 { font-size: 12px; font-weight: 700; color: #c9a84c; text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 16px; }
+
+  .upload-area { border: 2px dashed #2e2e2e; border-radius: 10px; padding: 32px 20px; text-align: center; cursor: pointer; transition: all .2s; position: relative; }
+  .upload-area:hover { border-color: #c9a84c; background: #111; }
+  .upload-area input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+  .upload-icon { font-size: 34px; margin-bottom: 10px; }
+  .upload-text { font-size: 13px; color: #777; line-height: 1.6; }
+  .upload-text span { color: #c9a84c; }
+  
+  #previewImg { max-width: 100%; max-height: 180px; border-radius: 8px; margin-top: 12px; display: none; }
+
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+  .row1 { margin-bottom: 12px; }
+  
+  label { display: block; font-size: 11px; color: #777; margin-bottom: 5px; text-transform: uppercase; letter-spacing: .5px; }
+  input, select { width: 100%; background: #1c1c1c; border: 1px solid #2a2a2a; border-radius: 7px; padding: 10px 13px; color: #f0f0f0; font-size: 13px; outline: none; transition: border-color .2s; }
+  input:focus, select:focus { border-color: #c9a84c; }
+  input::placeholder { color: #3a3a3a; }
+  select option { background: #1c1c1c; }
+
+  .btn { width: 100%; padding: 13px; border: none; border-radius: 8px; font-size: 14px; font-weight: 700; cursor: pointer; transition: all .2s; letter-spacing: .3px; }
+  .btn-ia { background: #1c1c1c; border: 1px solid #c9a84c; color: #c9a84c; margin-top: 14px; }
+  .btn-ia:hover:not(:disabled) { background: #c9a84c15; }
+  .btn-gerar { background: linear-gradient(135deg, #c9a84c, #a8872a); color: #000; margin-top: 12px; }
+  .btn-gerar:hover:not(:disabled) { opacity: .88; transform: translateY(-1px); }
+  .btn:disabled { opacity: .35; cursor: not-allowed; transform: none; }
+
+  .msg { text-align: center; padding: 10px 14px; font-size: 12px; border-radius: 7px; margin-top: 10px; }
+  .msg.loading { background: #1a1400; color: #c9a84c; border: 1px solid #c9a84c22; }
+  .msg.error   { background: #1a0000; color: #f87171; border: 1px solid #f8717122; }
+  .msg.ok      { background: #001a00; color: #6ee77a; border: 1px solid #6ee77a22; }
+
+  #docsOut { display: none; }
+  .doc-block { background: #0d0d0d; border: 1px solid #222; border-radius: 10px; margin-bottom: 16px; overflow: hidden; }
+  .doc-head { background: #181818; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #222; }
+  .doc-name { font-size: 11px; font-weight: 700; color: #c9a84c; text-transform: uppercase; letter-spacing: 1px; }
+  .btn-copy { background: #252525; border: none; color: #bbb; padding: 5px 13px; border-radius: 4px; font-size: 11px; cursor: pointer; transition: all .2s; }
+  .btn-copy:hover { background: #c9a84c; color: #000; }
+  .doc-text { padding: 16px 18px; font-size: 12px; line-height: 1.75; color: #ccc; white-space: pre-wrap; font-family: 'Times New Roman', serif; max-height: 230px; overflow-y: auto; }
+  .doc-text::-webkit-scrollbar { width: 4px; }
+  .doc-text::-webkit-scrollbar-thumb { background: #2e2e2e; border-radius: 2px; }
+
+  .spin { display: inline-block; width: 13px; height: 13px; border: 2px solid #c9a84c33; border-top-color: #c9a84c; border-radius: 50%; animation: sp .65s linear infinite; vertical-align: middle; margin-right: 6px; }
+  @keyframes sp { to { transform: rotate(360deg); } }
+
+  .badge { display: inline-block; background: #c9a84c18; color: #c9a84c; font-size: 10px; padding: 2px 8px; border-radius: 20px; margin-left: 8px; vertical-align: middle; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="logo">⚖ HUB PROCESSUAL</div>
+  <div class="sub">Gerador de Documentos · Procuração · Hipossuficiência · Honorários</div>
+</div>
+
+<!-- UPLOAD -->
+<div class="card">
+  <h3>📎 Documento do Cliente <span class="badge">foto ou PDF</span></h3>
+  <div class="upload-area" id="uploadArea">
+    <input type="file" id="fileInput" accept="image/*,application/pdf">
+    <div class="upload-icon">📷</div>
+    <div class="upload-text" id="uploadText">Arraste ou <span>clique para selecionar</span><br>RG, CNH, passaporte ou qualquer doc com dados do cliente</div>
+  </div>
+  <img id="previewImg" alt="preview">
+  <button class="btn btn-ia" id="btnExtract" disabled>✨ Extrair dados com IA</button>
+  <div id="msgExtract"></div>
+</div>
+
+<!-- DADOS CLIENTE -->
+<div class="card">
+  <h3>👤 Dados do Cliente</h3>
+  <div class="row1"><label>Nome Completo</label><input id="f_nome" placeholder="NOME COMPLETO DO CLIENTE"></div>
+  <div class="row2">
+    <div><label>CPF</label><input id="f_cpf" placeholder="000.000.000-00"></div>
+    <div><label>RG</label><input id="f_rg" placeholder="00.000.000-0"></div>
+  </div>
+  <div class="row2">
+    <div><label>Nacionalidade</label><input id="f_nac" value="brasileiro(a)"></div>
+    <div><label>Estado Civil</label>
+      <select id="f_ec">
+        <option>solteiro(a)</option>
+        <option>casado(a)</option>
+        <option>divorciado(a)</option>
+        <option>viúvo(a)</option>
+        <option>separado(a)</option>
+        <option>em união estável</option>
+      </select>
+    </div>
+  </div>
+  <div class="row1"><label>Endereço Completo</label><input id="f_end" placeholder="Rua..., nº, Bairro – Cidade – CEP: 00.000-000"></div>
+</div>
+
+<!-- CAUSA -->
+<div class="card">
+  <h3>⚖ Causa & Honorários</h3>
+  <div class="row1"><label>Réu / Parte Contrária</label><input id="f_reu" placeholder="EMPRESA XYZ LTDA ou BANCO ABC S.A."></div>
+  <div class="row2">
+    <div><label>Natureza da Ação</label>
+      <select id="f_acao">
+        <option>reclamatória trabalhista</option>
+        <option>ação de indenização por danos morais e materiais</option>
+        <option>ação de cobrança</option>
+        <option>ação de obrigação de fazer</option>
+        <option>ação revisional de contrato</option>
+        <option value="outro">outra (preencher abaixo)</option>
+      </select>
+    </div>
+    <div><label>Advogada Responsável</label>
+      <select id="f_adv">
+        <option value="carine">Carine dos Santos Silva</option>
+        <option value="yuri">Yuri da Silva Lopes Famini</option>
+      </select>
+    </div>
+  </div>
+  <div class="row1" id="rowAcaoManual" style="display:none">
+    <label>Descreva a ação</label>
+    <input id="f_acao_manual" placeholder="Ex: ação de rescisão indireta c/c horas extras">
+  </div>
+  <div class="row2">
+    <div><label>% Honorários</label><input id="f_hon" type="number" value="30" min="1" max="100"></div>
+    <div><label>Cidade (assinatura)</label><input id="f_cidade" value="Rio de Janeiro"></div>
+  </div>
+  <button class="btn btn-gerar" id="btnGerar">📄 Gerar os 3 Documentos</button>
+  <div id="msgGerar"></div>
+</div>
+
+<!-- SAÍDA -->
+<div id="docsOut">
+  <div class="doc-block">
+    <div class="doc-head"><span class="doc-name">📋 Procuração</span><button class="btn-copy" onclick="copyDoc('outProc')">Copiar</button></div>
+    <div class="doc-text" id="outProc"></div>
+  </div>
+  <div class="doc-block">
+    <div class="doc-head"><span class="doc-name">📋 Declaração de Hipossuficiência</span><button class="btn-copy" onclick="copyDoc('outHipo')">Copiar</button></div>
+    <div class="doc-text" id="outHipo"></div>
+  </div>
+  <div class="doc-block">
+    <div class="doc-head"><span class="doc-name">📋 Contrato de Honorários</span><button class="btn-copy" onclick="copyDoc('outHon')">Copiar</button></div>
+    <div class="doc-text" id="outHon"></div>
+  </div>
+</div>
+
+<script>
+  let b64 = null, mime = 'image/jpeg';
+
+  const advs = {
+    carine: { nome: 'CARINE DOS SANTOS SILVA', qual: 'brasileira, casada', oab: 'OAB/RJ sob o nº 217.907', end: 'Rua Lucio Tavares, 332, Apto. 301 – Centro – Nilópolis – CEP: 26.530-060' },
+    yuri:   { nome: 'YURI DA SILVA LOPES FAMINI', qual: 'brasileiro', oab: 'OAB/RJ sob o nº 244.138', end: 'Rua Lucio Tavares, 332, Apto. 301 – Centro – Nilópolis – CEP: 26.530-060' }
+  };
+
+  document.getElementById('fileInput').addEventListener('change', e => {
+    const f = e.target.files[0]; if (!f) return;
+    mime = f.type || 'image/jpeg';
+    const r = new FileReader();
+    r.onload = ev => {
+      b64 = ev.target.result.split(',')[1];
+      const img = document.getElementById('previewImg');
+      if (f.type.startsWith('image/')) { img.src = ev.target.result; img.style.display = 'block'; } else { img.style.display = 'none'; }
+      document.getElementById('uploadText').innerHTML = `<span>✓ ${f.name}</span>`;
+      document.getElementById('btnExtract').disabled = false;
+    };
+    r.readAsDataURL(f);
+  });
+
+  document.getElementById('f_acao').addEventListener('change', e => {
+    document.getElementById('rowAcaoManual').style.display = e.target.value === 'outro' ? 'block' : 'none';
+  });
+
+  document.getElementById('btnExtract').addEventListener('click', async () => {
+    if (!b64) return;
+    const btn = document.getElementById('btnExtract');
+    const msg = document.getElementById('msgExtract');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spin"></span>Analisando com IA...';
+    msg.className = 'msg loading'; msg.textContent = 'Lendo o documento...';
+    try {
+      const block = mime.startsWith('image/')
+        ? { type: 'image', source: { type: 'base64', media_type: mime, data: b64 } }
+        : { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: b64 } };
+
+      const res = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: 'claude-sonnet-4-6', max_tokens: 1000,
+          system: 'Extraia dados de documentos de identificação brasileiros. Retorne SOMENTE JSON válido, sem markdown nem texto extra. Campos: nome (string, MAIÚSCULO), cpf (string), rg (string), nacionalidade (string, padrão "brasileiro(a)"), estado_civil (string), endereco (string completo). Campos não encontrados ficam como string vazia.',
+          messages: [{ role: 'user', content: [block, { type: 'text', text: 'Extraia os dados de identificação.' }] }]
+        })
+      });
+      const d = await res.json();
+      const txt = d.content?.find(b => b.type === 'text')?.text || '';
+      const p = JSON.parse(txt.replace(/```json|```/g, '').trim());
+      if (p.nome)         { document.getElementById('f_nome').value = p.nome; }
+      if (p.cpf)          { document.getElementById('f_cpf').value = p.cpf; }
+      if (p.rg)           { document.getElementById('f_rg').value = p.rg; }
+      if (p.nacionalidade){ document.getElementById('f_nac').value = p.nacionalidade; }
+      if (p.endereco)     { document.getElementById('f_end').value = p.endereco; }
+      if (p.estado_civil) {
+        const sel = document.getElementById('f_ec');
+        const ec = p.estado_civil.toLowerCase();
+        for (const o of sel.options) { if (o.value.toLowerCase().replace('(a)','').trim().startsWith(ec.replace('(a)','').trim())) { sel.value = o.value; break; } }
+      }
+      msg.className = 'msg ok'; msg.textContent = '✓ Dados extraídos! Confira antes de gerar.';
+    } catch(e) {
+      msg.className = 'msg error'; msg.textContent = '⚠ Não foi possível extrair automaticamente. Preencha os campos manualmente.';
+    }
+    btn.disabled = false; btn.innerHTML = '✨ Extrair dados com IA';
+  });
+
+  document.getElementById('btnGerar').addEventListener('click', () => {
+    const nome  = document.getElementById('f_nome').value.trim().toUpperCase();
+    const cpf   = document.getElementById('f_cpf').value.trim();
+    const rg    = document.getElementById('f_rg').value.trim();
+    const nac   = document.getElementById('f_nac').value.trim();
+    const ec    = document.getElementById('f_ec').value.trim();
+    const end   = document.getElementById('f_end').value.trim();
+    const reu   = document.getElementById('f_reu').value.trim().toUpperCase();
+    const acaoV = document.getElementById('f_acao').value;
+    const acao  = acaoV === 'outro' ? document.getElementById('f_acao_manual').value.trim() : acaoV;
+    const adv   = advs[document.getElementById('f_adv').value];
+    const hon   = document.getElementById('f_hon').value;
+    const cidade= document.getElementById('f_cidade').value.trim();
+    const msg   = document.getElementById('msgGerar');
+
+    if (!nome || !cpf || !reu) { msg.className='msg error'; msg.textContent='⚠ Preencha Nome, CPF e Réu.'; return; }
+
+    const hoje = new Date().toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' });
+    const qual = `${nac}, ${ec}, inscrito(a) no CPF sob o nº ${cpf}${rg ? ' e portador(a) da identidade nº '+rg : ''}, residente e domiciliado(a) a ${end}`;
+
+    document.getElementById('outProc').textContent =
+`PROCURAÇÃO
+
+OUTORGANTE: ${nome}, ${qual}.
+
+OUTORGADO(A): ${adv.nome}, ${adv.qual}, inscrito(a) na ${adv.oab}, com endereço profissional situado à ${adv.end}.
+
+PODERES: por este instrumento particular de procuração, constituo meus bastantes procuradores os outorgados, concedendo-lhes os poderes da cláusula ad judicia et extra, para o foro em geral, podendo, portanto, promover quaisquer medidas judiciais ou administrativas, em qualquer instância, assinar termo, substabelecer com ou sem reserva de poderes, e praticar ainda, todos e quaisquer atos necessários e convenientes ao bom e fiel desempenho deste mandato.
+
+PODERES ESPECÍFICOS: A presente procuração outorga ao(à) Advogado(a) acima descrito(a), os poderes para, em nome do(a) outorgante, receber citação, confessar, reconhecer a procedência do pedido, transigir, desistir, renunciar ao direito sobre o qual se funda a ação, receber, dar quitação, firmar compromisso, pedir à justiça gratuita e assinar declaração de hipossuficiência econômica.
+
+Os poderes específicos acima outorgados poderão ser substabelecidos.
+
+
+${cidade}, ${hoje}.
+
+
+__________________________________________________________________
+
+${nome}`;
+
+    document.getElementById('outHipo').textContent =
+`DECLARAÇÃO DE HIPOSSUFICIÊNCIA
+
+Eu, ${nome}, ${qual}, DECLARO, com fins de pleitear os BENEFÍCIOS DA GRATUIDADE DE JUSTIÇA, previsto no inciso LXXIV, do artigo 5º da Constituição Federal, c/c parágrafo único, do artigo 98 e ss da Lei nº 13.105/2015, ser pobre nos termos da Lei, na acepção da palavra e não poder dispor de condições financeiras para arcar com as despesas processuais.
+
+A presente declaração é feita sob as penas da Lei nº 13.105/2015 e Lei nº 7.115/83, ciente, portanto, o(a) declarante que em caso de falsidade, ficará sujeito(a) às sanções criminais, civis e administrativas previstas na legislação própria.
+
+
+${cidade}, ${hoje}.
+
+
+${nome}`;
+
+    const honExt = {'10':'dez','15':'quinze','20':'vinte','25':'vinte e cinco','30':'trinta','33':'trinta e três','35':'trinta e cinco','40':'quarenta','50':'cinquenta'};
+
+    document.getElementById('outHon').textContent =
+`CONTRATO DE HONORÁRIOS ADVOCATÍCIOS
+
+CONTRATANTE: ${nome}, ${qual}.
+
+CONTRATADO(A): ${adv.nome}, ${adv.qual}, inscrito(a) na ${adv.oab}, com endereço profissional situado à ${adv.end}, na forma e condições abaixo que, mutuamente, aceitam, ratificam, outorgam e se obrigam, por si, seus herdeiros e sucessores:
+
+DO OBJETO
+
+Este contrato se refere ao ajuizamento e patrocínio do(a) contratante em ${acao} em face de ${reu} para adotar todas as medidas necessárias em favor do(a) contratante.
+
+PRIMEIRA CLÁUSULA - A CONTRATADA na qualidade de advogada militante e nos termos da procuração que lhe foi outorgada obriga-se a prestar serviços profissionais a CONTRATANTE, cujos serviços preliminares já foram elaborados, no sentido de representar a mesma na esfera administrativa e judicial.
+
+SEGUNDA CLÁUSULA - A CONTRATANTE obriga-se a fornecer a CONTRATADA todos os elementos indispensáveis às provas que lhe forem solicitadas.
+
+TERCEIRA CLÁUSULA - Pelos serviços profissionais ora contratados, a CONTRATANTE obriga-se a pagar a CONTRATADA a título de honorários advocatícios o percentual de ${hon}% (${honExt[hon]||hon} por cento) sobre todos os valores recebidos a título de acordo que venha a ser celebrado, ou dos valores brutos recebidos pela condenação da parte contrária em cada ação, incluindo o FGTS.
+
+QUARTA CLÁUSULA - Em caso de desistência da ação, de revogação da CONTRATANTE por motivo irrelevante ou que a CONTRATADA não der causa, ou em caso de não comparecimento a Audiências pré-determinadas, ficará obrigado(a) a CONTRATANTE a arcar com as despesas de honorários advocatícios, no valor total de 01 (um) salário-mínimo.
+
+QUINTA CLÁUSULA - Fica eleito o foro da Comarca de Nova Iguaçu - RJ, para solução de qualquer litígio com relação ao presente contrato.
+
+
+${cidade}, ${hoje}.
+
+
+___________________________________________________________
+
+${nome}
+Contratante
+
+
+____________________________________________________
+
+${adv.nome}
+${adv.oab}`;
+
+    document.getElementById('docsOut').style.display = 'block';
+    document.getElementById('docsOut').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    msg.className = 'msg ok'; msg.textContent = '✓ 3 documentos gerados! Copie cada um para o Word.';
+  });
+
+  function copyDoc(id) {
+    navigator.clipboard.writeText(document.getElementById(id).textContent).then(() => {
+      const btn = event.currentTarget;
+      const orig = btn.textContent;
+      btn.textContent = '✓ Copiado!';
+      btn.style.cssText += 'background:#c9a84c;color:#000';
+      setTimeout(() => { btn.textContent = orig; btn.style.cssText = btn.style.cssText.replace('background:#c9a84c;color:#000',''); }, 2000);
+    });
+  }
+</script>
+</body>
+</html>
